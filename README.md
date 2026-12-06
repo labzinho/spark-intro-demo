@@ -137,6 +137,12 @@ cat /var/log/lab/carga.log
 ```
 
 ```
+[carga] Primeiro boot: preparando os dados do laboratório.
+Copiando os dados do curso para /home/barbosa/project/dados...
+  pedidos: 25 arquivo(s) copiado(s), 0 já existente(s)
+  clientes: 1 arquivo(s) copiado(s), 0 já existente(s)
+  pagamentos: 25 arquivo(s) copiado(s), 0 já existente(s)
+Dados prontos.
 ```
 
 A última linha é a que importa: `Dados prontos.` Se ela ainda não apareceu, espere alguns segundos e repita o `cat`.
@@ -151,6 +157,39 @@ curl -sS https://raw.githubusercontent.com/labzinho/spark-intro-demo/main/script
 ```
 
 ```
+Ferramentas
+  ✓ Apache Spark 4.3.0
+  ✓ Java 21.0.13.1
+  ✓ Python 3.12.3
+  ✓ IPython 9.19.1 (o interpretador do shell pyspark)
+
+Dados do curso
+  ✓ preparação do primeiro boot concluída
+  ✓ dados/pedidos: 25 arquivo(s)
+  ✓ dados/clientes: 1 arquivo(s)
+  ✓ dados/pagamentos: 25 arquivo(s)
+  ✓ pedidos: 60096 linhas
+
+Spark
+  ✓ job de teste: leu os 60096 pedidos
+  ✓ History Server respondendo (porta 18080)
+  ! nenhuma aplicação Spark aberta (a Spark UI só existe com o pyspark ou um spark-submit rodando)
+
+Cluster standalone
+  ! master fora do ar — você o sobe na seção 8.b (start-master.sh)
+
+O que você já criou
+  ! dados/pedidos_x100: ainda não criado — seção 6.b
+  ! saida/vendas: ainda não criado — seção 7.a
+  ! saida/vendas_por_mes: ainda não criado — seção 7.c
+  ! saida/pedidos_x100_parquet: ainda não criado — seção 7.e
+  ! jobs/faturamento.py: ainda não criado — seção 9.a
+  ! saida/faturamento_mensal: ainda não criado — seção 9.b
+  ! saida/desafio/fraude_por_forma: ainda não criado — seção 10
+  ! saida/desafio/fraude_por_uf: ainda não criado — seção 10
+
+Resultado
+  Ambiente pronto.
 ```
 
 Os avisos (`!`) são esperados neste momento: indicam o que você mesmo vai criar ao longo do roteiro. Guarde este comando. Sempre que uma seção não se comportar como o texto descreve, rode-o: ele diz o que está faltando em vez de deixar você adivinhar.
@@ -162,6 +201,7 @@ Os avisos (`!`) são esperados neste momento: indicam o que você mesmo vai cria
 - **Colando no `pyspark`.** Cole o bloco inteiro e tecle **Enter**. Se o shell mostrar `...` em vez de executar, é porque o bloco termina dentro de um trecho indentado: tecle **Enter** mais uma vez.
 - **Saída esperada.** O bloco logo abaixo de um comando, sem rótulo, é a saída que ele produziu numa execução real do laboratório, numa máquina do mesmo porte da sua. No `pyspark`, só o valor da **última linha** de um bloco é exibido automaticamente; o resto aparece porque foi impresso (`print`, `show`, `printSchema`).
 - **Valores que mudam a cada execução:** identificadores de aplicação (`local-1796...`, `app-2026...`), datas e horas, tempos (`Wall time: 1.2 s`), os números entre colchetes das barras de progresso (`[Stage 3:==>  (1 + 2) / 5]`) e os sufixos numéricos das colunas nos planos de execução (`uf#17`, `uf#245`). Compare a **ordem de grandeza** dos tempos, não os dígitos. Os **resultados** — contagens, somas, número de partições — devem bater exatamente.
+- **Erros no `pyspark`.** O shell mostra só o tipo e a mensagem do erro, como `AnalysisException: [PATH_ALREADY_EXISTS] ...`. A mensagem quase sempre diz o que fazer.
 - **`NÃO EXECUTAR!`** Um bloco que começa assim é só para leitura.
 
 **→ Parte 1.** O ambiente está no ar, e os dados estão na pasta. Antes de abri-los: o que é o Spark, para que ele serve e o que ele cobra.
@@ -314,6 +354,18 @@ pyspark
 ```
 
 ```
+WARNING: Using incubator modules: jdk.incubator.vector
+Welcome to
+      ____              __
+     / __/__  ___ _____/ /__
+    _\ \/ _ \/ _ `/ __/  '_/
+   /__ / .__/\_,_/_/ /_/\_\   version 4.3.0
+      /_/
+
+Using Python version 3.12.3 (main, Nov 25 2026 18:13:16)
+Spark context Web UI available at http://localhost:4040
+Spark context available as 'sc' (master = local[*], app id = local-1796575043196).
+SparkSession available as 'spark'.
 ```
 
 Em poucos segundos, o Spark sobe e mostra o prompt `>>>`. Antes dele, o shell avisa quatro coisas:
@@ -327,7 +379,7 @@ Em poucos segundos, o Spark sobe e mostra o prompt `>>>`. Antes dele, o shell av
 
 A primeira linha, `WARNING: Using incubator modules: jdk.incubator.vector`, é do Java e pode ser ignorada: o Spark usa um módulo experimental do Java 21 para acelerar operações vetoriais.
 
-![Captura de tela do code-server com o terminal aberto no shell pyspark: o logotipo do Spark em texto, a versão 4.3.0, o endereço da Spark UI, o master local[*] e o prompt >>> esperando um comando](images/02a-code-server-pyspark.png)
+![Captura do terminal do code-server com o shell pyspark recém-aberto: o aviso do Java sobre jdk.incubator.vector, o logotipo do Spark desenhado em texto com a versão 4.3.0, a versão do Python, o endereço da Spark UI na porta 4040, o master local[*], a SparkSession disponível como spark e o prompt >>> esperando um comando](images/02a-code-server-pyspark.png)
 
 > **Atenção!** A partir daqui, os blocos `python` são colados **neste** terminal, no prompt `>>>`. Para os blocos `sh`, abra um segundo terminal (veja [Convenções](#convenções)). Para sair do shell, use `exit()`, mas só quando o roteiro pedir: as variáveis que você criar vivem dentro dele.
 
@@ -342,6 +394,7 @@ spark.version
 ```
 
 ```
+'4.3.0'
 ```
 
 ```python
@@ -353,6 +406,9 @@ print(sc.appName)
 ```
 
 ```
+local[*]
+2
+PySparkShell
 ```
 
 O `defaultParallelism` é **2** porque a sua máquina tem 2 núcleos, e o `local[*]` usa todos. É o número de tarefas que o Spark consegue executar ao mesmo tempo nesta aplicação. Guarde esse número: ele vai explicar muita coisa na seção 6.
@@ -369,6 +425,7 @@ numeros
 ```
 
 ```
+DataFrame[id: bigint]
 ```
 
 Repare no que o shell mostrou: não os números, mas a **descrição** do DataFrame — uma coluna `id` do tipo `bigint`. Nada foi calculado ainda. Para ver as linhas, peça:
@@ -380,6 +437,16 @@ numeros.show(5)
 ```
 
 ```
++---+
+| id|
++---+
+|  0|
+|  1|
+|  2|
+|  3|
+|  4|
++---+
+only showing top 5 rows
 ```
 
 ```python
@@ -389,6 +456,7 @@ numeros.count()
 ```
 
 ```
+1000000
 ```
 
 Agora uma transformação: ficar só com os números pares.
@@ -401,6 +469,7 @@ pares.count()
 ```
 
 ```
+500000
 ```
 
 `filter` devolve um **novo** DataFrame, `pares`, sem alterar `numeros`. `show` e `count` são **ações**: são elas que fazem o Spark trabalhar. Essa diferença entre o que descreve e o que executa é o assunto da seção 4.
@@ -413,9 +482,14 @@ Cada aplicação Spark tem uma interface web, a **Spark UI**, que mostra tudo o 
 
 > **Atenção!** Use o endereço completo, terminado em `/jobs/`. Pelo proxy do code-server, o endereço sem `/jobs/` redireciona para uma página que não existe.
 
-![Captura da aba Jobs da Spark UI, com o título PySparkShell application UI. A lista Completed Jobs mostra os jobs disparados pelos comandos show e count da seção 2.c, cada um com a descrição da linha de código que o originou, a duração, o número de stages e a barra de tasks concluídas](images/02d-spark-ui-jobs.png)
+![Captura da aba Jobs da Spark UI, com o título PySparkShell application UI. A tabela Completed Jobs lista os 5 jobs disparados pelos comandos da seção 2.c, numerados de 0 a 4. Cada linha tem a descrição, que no PySpark é um nome interno do Spark, como showString at DirectMethodHandleAccessor.java:103, o horário, a duração, os stages e uma barra azul com as tasks concluídas. Os jobs 2 e 4 mostram um stage pulado (1 skipped)](images/02d-spark-ui-jobs.png)
 
-A aba **Jobs** lista um **job** para cada ação que você executou: os `show` e os `count` da seção 2.c. Cada job tem uma descrição, com a linha de código que o disparou, a duração, os **stages** em que foi dividido e as **tasks** executadas. Clique num deles para ver os detalhes. As outras abas serão usadas ao longo do roteiro:
+A aba **Jobs** lista os **jobs** que as ações da seção 2.c dispararam: o `show` e os `count`. Para cada job, a tabela mostra a duração, os **stages** em que ele foi dividido e as **tasks** executadas. Clique num deles para ver os detalhes. Repare em duas coisas:
+
+- Há **mais jobs do que ações**: cada `count` virou dois jobs. A seção 6.c explica por quê.
+- No PySpark, a **descrição** é um nome interno do Spark, como `$anonfun$withThreadLocalCaptured$1 at CompletableFuture.java:1768`, que não diz qual comando a disparou. Na seção 6.c, você vai dar nome aos seus jobs.
+
+As outras abas serão usadas ao longo do roteiro:
 
 | Aba | O que mostra | Seção |
 |---|---|---|
@@ -439,6 +513,7 @@ rdd.glom().collect()
 ```
 
 ```
+[[1, 2, 3, 4, 5], [6, 7, 8, 9, 10]]
 ```
 
 `parallelize` distribuiu os números de 1 a 10 em **2 partições**, e `glom` mostra o conteúdo de cada uma. Uma transformação com RDD aplica uma função a cada elemento:
@@ -450,6 +525,7 @@ rdd.map(lambda x: x * x).filter(lambda x: x % 2 == 0).collect()
 ```
 
 ```
+[4, 16, 36, 64, 100]
 ```
 
 Todo DataFrame também tem um RDD por baixo, com as suas partições:
@@ -461,6 +537,7 @@ numeros.rdd.getNumPartitions()
 ```
 
 ```
+2
 ```
 
 Por que, então, usar DataFrames? Porque num RDD o Spark só enxerga funções opacas: ele não sabe que `lambda x: x * x` lê um número e devolve outro. Num DataFrame, ele conhece as colunas, os tipos e a operação, e pode otimizar: ler só as colunas necessárias, filtrar antes de juntar, gerar código compilado. Em Python, há ainda um custo extra: cada `lambda` de um RDD roda num processo Python à parte, e os dados vão e voltam da JVM.
@@ -499,6 +576,12 @@ ls dados/pedidos | head -3
 ```
 
 ```
+824K	dados/clientes
+2.4M	dados/pagamentos
+2.0M	dados/pedidos
+pedidos-2024-01.csv.gz
+pedidos-2024-02.csv.gz
+pedidos-2024-03.csv.gz
 ```
 
 ```sh
@@ -508,6 +591,10 @@ zcat dados/pedidos/pedidos-2024-01.csv.gz | head -4
 ```
 
 ```
+ID_PEDIDO;PRODUTO;VALOR_UNITARIO;QUANTIDADE;DATA_CRIACAO;UF;ID_CLIENTE
+452e8f9f-54d6-48fa-95a1-0d50a9568730;LIQUIDIFICADOR;300.0;1;2024-01-22T15:44:45;AL;7156
+53d6cc71-961f-446f-b545-d12ac83bf478;MONITOR;600.0;1;2024-01-18T06:22:15;MG;4522
+30dcfd9e-9883-488a-8598-c7d2d918adc4;TABLET;1100.0;1;2024-01-15T19:13:50;MA;373
 ```
 
 Um CSV com cabeçalho, separado por ponto e vírgula e compactado com gzip, um arquivo por mês. O Spark lê os arquivos `.gz` diretamente: a extensão basta para ele saber que precisa descompactar.
@@ -524,6 +611,14 @@ bruto.show(3, truncate=False)
 ```
 
 ```
++----------------------------------------------------------------------------------------+
+|_c0                                                                                     |
++----------------------------------------------------------------------------------------+
+|ID_PEDIDO;PRODUTO;VALOR_UNITARIO;QUANTIDADE;DATA_CRIACAO;UF;ID_CLIENTE                  |
+|271793c1-b45a-481a-834c-41ec9fdda006;LIQUIDIFICADOR;300.0;1;2025-11-17T11:01:13;BA;10608|
+|d2aff9ac-fe88-4cfb-8b9f-6b913f987c3c;LIQUIDIFICADOR;300.0;1;2025-11-10T18:22:21;RN;7828 |
++----------------------------------------------------------------------------------------+
+only showing top 3 rows
 ```
 
 Uma coluna só, `_c0`, com a linha inteira: o Spark esperava vírgulas e não encontrou nenhuma. O cabeçalho também virou um dado. O `spark.read` é o **DataFrameReader**, e cada formato tem opções. Informe o separador e diga que a primeira linha é o cabeçalho:
@@ -536,6 +631,14 @@ pedidos.printSchema()
 ```
 
 ```
+root
+ |-- ID_PEDIDO: string (nullable = true)
+ |-- PRODUTO: string (nullable = true)
+ |-- VALOR_UNITARIO: string (nullable = true)
+ |-- QUANTIDADE: string (nullable = true)
+ |-- DATA_CRIACAO: string (nullable = true)
+ |-- UF: string (nullable = true)
+ |-- ID_CLIENTE: string (nullable = true)
 ```
 
 Colunas com nome, mas todas do tipo `string`: sem instrução, o Spark não adivinha tipos. Peça que ele os infira:
@@ -548,6 +651,14 @@ pedidos.printSchema()
 ```
 
 ```
+root
+ |-- ID_PEDIDO: string (nullable = true)
+ |-- PRODUTO: string (nullable = true)
+ |-- VALOR_UNITARIO: double (nullable = true)
+ |-- QUANTIDADE: integer (nullable = true)
+ |-- DATA_CRIACAO: timestamp (nullable = true)
+ |-- UF: string (nullable = true)
+ |-- ID_CLIENTE: integer (nullable = true)
 ```
 
 Agora `VALOR_UNITARIO` é `double`, `QUANTIDADE` é `integer`, e `DATA_CRIACAO` é `timestamp`. Mas a inferência tem um preço: para descobrir os tipos, o Spark **leu todos os arquivos** antes mesmo de você pedir qualquer resultado. Confira na aba **Jobs** da Spark UI: há jobs novos, criados só pela leitura. Com 60 mil linhas, isso é rápido; com um terabyte, seria uma leitura completa, só para descobrir tipos.
@@ -568,6 +679,14 @@ pedidos.printSchema()
 ```
 
 ```
+root
+ |-- id_pedido: string (nullable = true)
+ |-- produto: string (nullable = true)
+ |-- valor_unitario: double (nullable = true)
+ |-- quantidade: integer (nullable = true)
+ |-- data_criacao: timestamp (nullable = true)
+ |-- uf: string (nullable = true)
+ |-- id_cliente: integer (nullable = true)
 ```
 
 Três ganhos de uma vez: a leitura não dispara nenhum job (confira na Spark UI), os tipos são exatamente os que você quis e os nomes das colunas ficaram em minúsculas, como você declarou. Com `header=True` e um schema, o Spark usa o cabeçalho só para pular a primeira linha de cada arquivo; os nomes vêm do schema.
@@ -579,6 +698,16 @@ pedidos.show(5)
 ```
 
 ```
++--------------------+--------------+--------------+----------+-------------------+---+----------+
+|           id_pedido|       produto|valor_unitario|quantidade|       data_criacao| uf|id_cliente|
++--------------------+--------------+--------------+----------+-------------------+---+----------+
+|271793c1-b45a-481...|LIQUIDIFICADOR|         300.0|         1|2025-11-17 11:01:13| BA|     10608|
+|d2aff9ac-fe88-4cf...|LIQUIDIFICADOR|         300.0|         1|2025-11-10 18:22:21| RN|      7828|
+|905703ee-907f-44f...|LIQUIDIFICADOR|         300.0|         1|2025-11-13 18:42:51| PR|      4875|
+|3abb3ab6-0377-42b...|            TV|        2500.0|         1|2025-11-27 20:56:00| CE|     10280|
+|e3edb34b-1b0e-4b9...|            TV|        2500.0|         2|2025-11-15 20:54:23| GO|      9177|
++--------------------+--------------+--------------+----------+-------------------+---+----------+
+only showing top 5 rows
 ```
 
 ```python
@@ -588,6 +717,7 @@ pedidos.count()
 ```
 
 ```
+60096
 ```
 
 60.096 pedidos. Repare que `show` mostrou as linhas de um arquivo só — o Spark leu apenas o necessário para exibir 5 linhas —, enquanto `count` precisou ler todos.
@@ -606,6 +736,23 @@ clientes.printSchema()
 ```
 
 ```
+root
+ |-- carteira_investimentos: struct (nullable = true)
+ |    |-- Ações: double (nullable = true)
+ |    |-- CDB: double (nullable = true)
+ |    |-- Criptomoedas: double (nullable = true)
+ |    |-- FIIs: double (nullable = true)
+ |    |-- Fundos de Investimento: double (nullable = true)
+ |    |-- LCI/LCA: double (nullable = true)
+ |    |-- Poupança: double (nullable = true)
+ |    |-- Tesouro Direto: double (nullable = true)
+ |-- cpf: string (nullable = true)
+ |-- data_nasc: string (nullable = true)
+ |-- email: string (nullable = true)
+ |-- id: long (nullable = true)
+ |-- interesses: array (nullable = true)
+ |    |-- element: string (containsNull = true)
+ |-- nome: string (nullable = true)
 ```
 
 Dois tipos que um CSV não tem:
@@ -622,6 +769,16 @@ clientes.select("id", "nome", "interesses", "carteira_investimentos.CDB").show(5
 ```
 
 ```
++---+---------------+-----------------------------+--------+
+|id |nome           |interesses                   |CDB     |
++---+---------------+-----------------------------+--------+
+|1  |Isabel Abreu   |[Filmes]                     |26677.01|
+|2  |Natália Ramos  |[Viagens]                    |NULL    |
+|3  |Larissa Garcia |[Livros]                     |NULL    |
+|4  |Milena Freitas |[Astronomia, Lazer, Religião]|NULL    |
+|5  |Caleb Gonçalves|[Astronomia, Música]         |13423.81|
++---+---------------+-----------------------------+--------+
+only showing top 5 rows
 ```
 
 > **Atenção!** A inferência de JSON também lê os arquivos inteiros, como o `inferSchema` do CSV. Aqui ela é conveniente; em produção, o schema explícito vale para JSON também.
@@ -636,6 +793,15 @@ pagamentos.printSchema()
 ```
 
 ```
+root
+ |-- avaliacao_fraude: struct (nullable = true)
+ |    |-- fraude: boolean (nullable = true)
+ |    |-- score: double (nullable = true)
+ |-- data_processamento: string (nullable = true)
+ |-- forma_pagamento: string (nullable = true)
+ |-- id_pedido: string (nullable = true)
+ |-- status: boolean (nullable = true)
+ |-- valor_pagamento: double (nullable = true)
 ```
 
 ```python
@@ -645,6 +811,14 @@ pagamentos.show(3, truncate=False)
 ```
 
 ```
++----------------+--------------------------+---------------+------------------------------------+------+---------------+
+|avaliacao_fraude|data_processamento        |forma_pagamento|id_pedido                           |status|valor_pagamento|
++----------------+--------------------------+---------------+------------------------------------+------+---------------+
+|{false, 0.2}    |2025-11-17T22:41:58.988165|CARTAO_CREDITO |271793c1-b45a-481a-834c-41ec9fdda006|true  |300.0          |
+|{true, 0.96}    |2025-11-11T16:41:35.534654|PIX            |d2aff9ac-fe88-4cfb-8b9f-6b913f987c3c|false |285.0          |
+|{false, 0.02}   |2025-11-14T04:14:44.962742|CARTAO_CREDITO |905703ee-907f-44fc-9aba-a6851682eb7c|true  |300.0          |
++----------------+--------------------------+---------------+------------------------------------+------+---------------+
+only showing top 3 rows
 ```
 
 Cada pagamento aponta para um pedido (`id_pedido`), tem uma forma de pagamento, um valor, um `status` (`true` para aprovado) e uma avaliação de fraude, com a conclusão (`fraude`) e a pontuação do modelo antifraude (`score`). Note que `data_processamento` veio como `string`: no JSON não existe tipo de data, e o Spark não arrisca. Este roteiro não usa essa coluna.
@@ -660,9 +834,18 @@ pedidos.describe("valor_unitario", "quantidade").show()
 ```
 
 ```
++-------+------------------+------------------+
+|summary|    valor_unitario|        quantidade|
++-------+------------------+------------------+
+|  count|             60096|             60096|
+|   mean|1013.9613285410011|1.4068490415335464|
+| stddev| 703.5718927059276|0.8146317835372403|
+|    min|              30.0|                 1|
+|    max|            2500.0|                 5|
++-------+------------------+------------------+
 ```
 
-Os pedidos têm de 1 a 3 unidades, de produtos que custam de R$ 30 a R$ 2.500.
+Os pedidos têm de 1 a 5 unidades, de produtos que custam de R$ 30 a R$ 2.500, e a média é de 1,4 unidade por pedido.
 
 ### 3.g. O que você deve conseguir explicar
 
@@ -697,6 +880,14 @@ pedidos.select("produto", "valor_unitario", "quantidade").show(3)
 ```
 
 ```
++--------------+--------------+----------+
+|       produto|valor_unitario|quantidade|
++--------------+--------------+----------+
+|LIQUIDIFICADOR|         300.0|         1|
+|LIQUIDIFICADOR|         300.0|         1|
+|LIQUIDIFICADOR|         300.0|         1|
++--------------+--------------+----------+
+only showing top 3 rows
 ```
 
 `withColumn` cria uma coluna nova a partir de uma expressão. O valor total de cada pedido é o preço vezes a quantidade:
@@ -709,6 +900,14 @@ com_total.select("id_pedido", "produto", "quantidade", "valor_total").show(3, tr
 ```
 
 ```
++------------------------------------+--------------+----------+-----------+
+|id_pedido                           |produto       |quantidade|valor_total|
++------------------------------------+--------------+----------+-----------+
+|271793c1-b45a-481a-834c-41ec9fdda006|LIQUIDIFICADOR|1         |300.0      |
+|d2aff9ac-fe88-4cfb-8b9f-6b913f987c3c|LIQUIDIFICADOR|1         |300.0      |
+|905703ee-907f-44fc-9aba-a6851682eb7c|LIQUIDIFICADOR|1         |300.0      |
++------------------------------------+--------------+----------+-----------+
+only showing top 3 rows
 ```
 
 `F.col("valor_unitario")` é uma **expressão de coluna**: ela não contém valores, descreve um cálculo que o Spark vai fazer em cada linha.
@@ -724,6 +923,7 @@ com_total.filter(F.col("uf") == "SP").count()
 ```
 
 ```
+6075
 ```
 
 Para combinar condições, use `&` (e), `|` (ou) e `~` (não), com cada condição entre parênteses:
@@ -739,6 +939,14 @@ Para combinar condições, use `&` (e), `|` (ou) e `~` (não), com cada condiç�
 ```
 
 ```
++-------+----------+-----------+
+|produto|quantidade|valor_total|
++-------+----------+-----------+
+|     TV|         2|     5000.0|
+|     TV|         2|     5000.0|
+|     TV|         2|     5000.0|
++-------+----------+-----------+
+only showing top 3 rows
 ```
 
 > **Atenção!** Em Python, `and` e `or` não funcionam entre colunas do Spark; use `&` e `|`. E os parênteses em volta de cada comparação são obrigatórios, porque `&` tem precedência maior que `==`.
@@ -754,6 +962,8 @@ O IPython tem um comando mágico, `%time`, que mede quanto tempo uma linha leva.
 ```
 
 ```
+CPU times: user 3.95 ms, sys: 1.8 ms, total: 5.75 ms
+Wall time: 20.1 ms
 ```
 
 ```python
@@ -763,6 +973,9 @@ O IPython tem um comando mágico, `%time`, que mede quanto tempo uma linha leva.
 ```
 
 ```
+CPU times: user 759 μs, sys: 57 μs, total: 816 μs
+Wall time: 337 ms
+6075
 ```
 
 A primeira linha levou **milissegundos**, e a segunda, centenas de milissegundos. A diferença não é coincidência: o `filter` e o `select` não leram nenhum dado. Eles só acrescentaram passos a um **plano**. O `count`, uma **ação**, é que disparou a execução do plano inteiro: ler os arquivos, criar a coluna, filtrar e contar. Na Spark UI, só o `count` aparece como job.
@@ -789,6 +1002,10 @@ vendas_sp.explain()
 ```
 
 ```
+== Physical Plan ==
+*(1) Project [produto#91, (valor_unitario#92 * cast(quantidade#93 as double)) AS valor_total#401]
++- *(1) Filter (isnotnull(uf#95) AND (uf#95 = SP))
+   +- FileScan csv [produto#91,valor_unitario#92,quantidade#93,uf#95] Batched: false, DataFilters: [isnotnull(uf#95), (uf#95 = SP)], Format: CSV, Location: InMemoryFileIndex(1 paths)[file:/home/barbosa/project/dados/pedidos], PartitionFilters: [], PushedFilters: [IsNotNull(uf), EqualTo(uf,SP)], ReadSchema: struct<produto:string,valor_unitario:double,quantidade:int,uf:string>
 ```
 
 O plano físico é lido **de baixo para cima**:
@@ -811,6 +1028,8 @@ print(com_total.columns)
 ```
 
 ```
+['id_pedido', 'produto', 'valor_unitario', 'quantidade', 'data_criacao', 'uf', 'id_cliente']
+['id_pedido', 'produto', 'valor_unitario', 'quantidade', 'data_criacao', 'uf', 'id_cliente', 'valor_total']
 ```
 
 `pedidos` continua com 7 colunas; `com_total` é um DataFrame novo, com 8. Por isso o padrão é sempre **atribuir** o resultado a uma variável: `com_total = pedidos.withColumn(...)`. Escrever só `pedidos.withColumn(...)` cria um DataFrame e o joga fora.
@@ -827,6 +1046,16 @@ interesses.show(5)
 ```
 
 ```
++--------------+----------+
+|          nome| interesse|
++--------------+----------+
+|  Isabel Abreu|    Filmes|
+| Natália Ramos|   Viagens|
+|Larissa Garcia|    Livros|
+|Milena Freitas|Astronomia|
+|Milena Freitas|     Lazer|
++--------------+----------+
+only showing top 5 rows
 ```
 
 ```python
@@ -836,6 +1065,7 @@ print(clientes.count(), interesses.count())
 ```
 
 ```
+15000 29895
 ```
 
 15 mil clientes viraram cerca de 30 mil linhas: em média, dois interesses por cliente.
@@ -873,6 +1103,16 @@ por_uf.show(5)
 ```
 
 ```
++---+-------+-----------+
+| uf|pedidos|faturamento|
++---+-------+-----------+
+| RJ|   6086| 8302350.00|
+| SP|   6075| 8172690.00|
+| MG|   5994| 8169200.00|
+| ES|   5891| 7669530.00|
+| GO|   3123| 4212710.00|
++---+-------+-----------+
+only showing top 5 rows
 ```
 
 O `cast("decimal(14,2)")` só muda a apresentação: a soma de `double` sairia em notação científica (`2.054E7`). O Rio de Janeiro lidera, seguido de perto por São Paulo e Minas Gerais.
@@ -894,9 +1134,38 @@ por_mes.show(25)
 ```
 
 ```
++-------+-------+-----------+
+|    mes|pedidos|faturamento|
++-------+-------+-----------+
+|2024-01|   1400| 1898780.00|
+|2024-02|   1600| 2186670.00|
+|2024-03|   2000| 2702640.00|
+|2024-04|   2000| 2665070.00|
+|2024-05|   2400| 3190040.00|
+|2024-06|   2000| 2703000.00|
+|2024-07|   2000| 2713870.00|
+|2024-08|   2200| 3009090.00|
+|2024-09|   2000| 2711010.00|
+|2024-10|   2200| 2916670.00|
+|2024-11|   3600| 4920320.00|
+|2024-12|   3000| 4033900.00|
+|2025-01|   1680| 2212980.00|
+|2025-02|   1920| 2531350.00|
+|2025-03|   2400| 3244710.00|
+|2025-04|   2400| 3217510.00|
+|2025-05|   2880| 3954260.00|
+|2025-06|   2400| 3122480.00|
+|2025-07|   2400| 3263420.00|
+|2025-08|   2640| 3662020.00|
+|2025-09|   2400| 3183940.00|
+|2025-10|   2640| 3468520.00|
+|2025-11|   4320| 5714750.00|
+|2025-12|   3600| 4790540.00|
+|2026-01|   2016| 2729140.00|
++-------+-------+-----------+
 ```
 
-Dois picos saltam da tabela: **novembro** e dezembro, de 2024 e de 2025. É a Black Friday e o Natal. E o mesmo mês de 2025 vende cerca de 20% a mais que o de 2024: a loja está crescendo.
+Dois picos saltam da tabela: **novembro** e dezembro, de 2024 e de 2025. É a Black Friday e o Natal. E cada mês de 2025 tem 20% mais pedidos que o mesmo mês de 2024: a loja está crescendo.
 
 ### 5.c. Juntando pedidos e pagamentos
 
@@ -910,6 +1179,7 @@ vendas.count()
 ```
 
 ```
+60096
 ```
 
 Todos os 60.096 pedidos encontraram o seu pagamento. Compare o valor do pedido com o valor pago:
@@ -921,6 +1191,16 @@ vendas.select("id_pedido", "forma_pagamento", "valor_total", "valor_pagamento", 
 ```
 
 ```
++------------------------------------+---------------+-----------+---------------+------+
+|id_pedido                           |forma_pagamento|valor_total|valor_pagamento|status|
++------------------------------------+---------------+-----------+---------------+------+
+|271793c1-b45a-481a-834c-41ec9fdda006|CARTAO_CREDITO |300.0      |300.0          |true  |
+|d2aff9ac-fe88-4cfb-8b9f-6b913f987c3c|PIX            |300.0      |285.0          |false |
+|905703ee-907f-44fc-9aba-a6851682eb7c|CARTAO_CREDITO |300.0      |300.0          |true  |
+|3abb3ab6-0377-42b0-8897-3d95cc3aa812|CARTAO_CREDITO |2500.0     |2500.0         |true  |
+|e3edb34b-1b0e-4b97-a998-526ee06fbab4|PIX            |5000.0     |4750.0         |true  |
++------------------------------------+---------------+-----------+---------------+------+
+only showing top 5 rows
 ```
 
 Alguns pagamentos são menores que o pedido. Calcule a razão entre os dois, por forma de pagamento:
@@ -938,6 +1218,13 @@ Alguns pagamentos são menores que o pedido. Calcule a razão entre os dois, por
 ```
 
 ```
++---------------+-----+-----+
+|forma_pagamento|razao|count|
++---------------+-----+-----+
+|         BOLETO| 0.95| 2956|
+| CARTAO_CREDITO|  1.0|38799|
+|            PIX| 0.95|18341|
++---------------+-----+-----+
 ```
 
 Uma regra de negócio escondida nos dados: a infobarshop dá **5% de desconto** no PIX e no boleto. No cartão de crédito, o cliente paga o valor cheio.
@@ -957,6 +1244,12 @@ O `status` diz se o pagamento foi aprovado:
 ```
 
 ```
++------+----------+-----------+
+|status|pagamentos|      valor|
++------+----------+-----------+
+|  true|     51751|68256787.00|
+| false|      8345|11064798.00|
++------+----------+-----------+
 ```
 
 Cerca de 14% dos pagamentos foram recusados: mais de R$ 11 milhões que não entraram no caixa. Quanto disso foi fraude é a pergunta do [desafio](#10-desafio).
@@ -980,6 +1273,16 @@ top_clientes.show(5, truncate=False)
 ```
 
 ```
++----------+----------------------+--------------------------------------+-------+----------+
+|id_cliente|nome                  |email                                 |pedidos|total_pago|
++----------+----------------------+--------------------------------------+-------+----------+
+|7676      |Anna Liz Duarte       |anna.liz.duartehmruev@hotmail.com     |10     |27290.00  |
+|9134      |Maria Eduarda Almeida |maria.eduarda.almeidauiwglw@gmail.com |8      |22620.00  |
+|8206      |Gustavo Santos        |gustavo.santosigcuro@gmail.com        |13     |21855.00  |
+|10727     |Pablo Palomino        |pablo.palominoylcusb@hotmail.com      |9      |21825.00  |
+|4700      |Carlos Eduardo Moreira|carlos.eduardo.moreirajtdqio@gmail.com|10     |21400.00  |
++----------+----------------------+--------------------------------------+-------+----------+
+only showing top 5 rows
 ```
 
 ### 5.f. A mesma pergunta em SQL
@@ -996,6 +1299,13 @@ spark.sql("SHOW VIEWS").show()
 ```
 
 ```
++---------+----------+-----------+
+|namespace|  viewName|isTemporary|
++---------+----------+-----------+
+|         |  clientes|       true|
+|         |pagamentos|       true|
+|         |   pedidos|       true|
++---------+----------+-----------+
 ```
 
 `spark.sql` executa uma consulta e devolve um **DataFrame**, como qualquer transformação. O faturamento por estado da seção 5.a fica assim:
@@ -1015,6 +1325,15 @@ spark.sql("""
 ```
 
 ```
++---+-------+-----------+
+| uf|pedidos|faturamento|
++---+-------+-----------+
+| RJ|   6086| 8302350.00|
+| SP|   6075| 8172690.00|
+| MG|   5994| 8169200.00|
+| ES|   5891| 7669530.00|
+| GO|   3123| 4212710.00|
++---+-------+-----------+
 ```
 
 O mesmo resultado de 5.a. Como o resultado é um DataFrame, dá para misturar as duas formas: começar em SQL e continuar com a API, ou o contrário.
@@ -1027,21 +1346,34 @@ recusados.groupBy("forma_pagamento").count().orderBy("forma_pagamento").show()
 ```
 
 ```
++---------------+-----+
+|forma_pagamento|count|
++---------------+-----+
+|         BOLETO|  389|
+| CARTAO_CREDITO| 5445|
+|            PIX| 2511|
++---------------+-----+
 ```
 
 ### 5.g. Um plano, duas linguagens
 
-A mesma agregação, uma vez pela API e outra em SQL:
+A mesma agregação, uma vez pela API e outra em SQL, as duas sobre os pedidos:
 
 ```python
 # 5.g.1
-pela_api = com_total.groupBy("uf").agg(F.sum("valor_total").alias("faturamento"))
+pela_api = pedidos.groupBy("uf").agg(F.sum(F.col("valor_unitario") * F.col("quantidade")).alias("faturamento"))
 pelo_sql = spark.sql("SELECT uf, sum(valor_unitario * quantidade) AS faturamento FROM pedidos GROUP BY uf")
 pela_api.explain()
 
 ```
 
 ```
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[uf#95], functions=[sum((valor_unitario#92 * cast(quantidade#93 as double)))])
+   +- Exchange hashpartitioning(uf#95, 200), ENSURE_REQUIREMENTS, [plan_id=1585]
+      +- HashAggregate(keys=[uf#95], functions=[partial_sum((valor_unitario#92 * cast(quantidade#93 as double)))])
+         +- FileScan csv [valor_unitario#92,quantidade#93,uf#95] Batched: false, DataFilters: [], Format: CSV, Location: InMemoryFileIndex(1 paths)[file:/home/barbosa/project/dados/pedidos], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<valor_unitario:double,quantidade:int,uf:string>
 ```
 
 ```python
@@ -1051,9 +1383,15 @@ pelo_sql.explain()
 ```
 
 ```
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[uf#95], functions=[sum((valor_unitario#92 * cast(quantidade#93 as double)))])
+   +- Exchange hashpartitioning(uf#95, 200), ENSURE_REQUIREMENTS, [plan_id=1600]
+      +- HashAggregate(keys=[uf#95], functions=[partial_sum((valor_unitario#92 * cast(quantidade#93 as double)))])
+         +- FileScan csv [valor_unitario#92,quantidade#93,uf#95] Batched: false, DataFilters: [], Format: CSV, Location: InMemoryFileIndex(1 paths)[file:/home/barbosa/project/dados/pedidos], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<valor_unitario:double,quantidade:int,uf:string>
 ```
 
-Os dois planos físicos são **iguais**, linha a linha. Só mudam os sufixos numéricos das colunas (`uf#4` e `uf#58`, por exemplo). Não importa se você escreve em Python ou em SQL: as duas entradas passam pelo **Catalyst**, o otimizador do Spark SQL, que as transforma no mesmo plano. Para ver todas as etapas, peça o plano estendido:
+Os dois planos físicos são **iguais**, linha a linha. Só muda o `plan_id`, um número interno que identifica cada plano. Não importa se você escreve em Python ou em SQL: as duas entradas passam pelo **Catalyst**, o otimizador do Spark SQL, que as transforma no mesmo plano. Para ver todas as etapas, peça o plano estendido:
 
 ```python
 # 5.g.3
@@ -1062,6 +1400,28 @@ pelo_sql.explain(True)
 ```
 
 ```
+== Parsed Logical Plan ==
+'Aggregate ['uf], ['uf, 'sum(('valor_unitario * 'quantidade)) AS faturamento#774]
++- 'UnresolvedRelation [pedidos], [], false
+
+== Analyzed Logical Plan ==
+uf: string, faturamento: double
+Aggregate [uf#95], [uf#95, sum((valor_unitario#92 * cast(quantidade#93 as double))) AS faturamento#774]
++- SubqueryAlias pedidos
+   +- View (`pedidos`, [id_pedido#90, produto#91, valor_unitario#92, quantidade#93, data_criacao#94, uf#95, id_cliente#96])
+      +- Relation [id_pedido#90,produto#91,valor_unitario#92,quantidade#93,data_criacao#94,uf#95,id_cliente#96] csv
+
+== Optimized Logical Plan ==
+Aggregate [uf#95], [uf#95, sum((valor_unitario#92 * cast(quantidade#93 as double))) AS faturamento#774]
++- Project [valor_unitario#92, quantidade#93, uf#95]
+   +- Relation [id_pedido#90,produto#91,valor_unitario#92,quantidade#93,data_criacao#94,uf#95,id_cliente#96] csv
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[uf#95], functions=[sum((valor_unitario#92 * cast(quantidade#93 as double)))], output=[uf#95, faturamento#774])
+   +- Exchange hashpartitioning(uf#95, 200), ENSURE_REQUIREMENTS, [plan_id=1600]
+      +- HashAggregate(keys=[uf#95], functions=[partial_sum((valor_unitario#92 * cast(quantidade#93 as double)))], output=[uf#95, sum#779])
+         +- FileScan csv [valor_unitario#92,quantidade#93,uf#95] Batched: false, DataFilters: [], Format: CSV, Location: InMemoryFileIndex(1 paths)[file:/home/barbosa/project/dados/pedidos], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<valor_unitario:double,quantidade:int,uf:string>
 ```
 
 ![O caminho de uma consulta no Catalyst, da esquerda para a direita. Duas entradas, uma consulta SQL e um DataFrame da API, viram o mesmo plano lógico não resolvido. A análise, usando o catálogo, resolve nomes e tipos e produz o plano lógico analisado. A otimização aplica regras, como empurrar filtros e podar colunas, e produz o plano lógico otimizado. O planejamento físico escolhe as estratégias e produz o plano físico, que é executado sobre RDDs](diagramas/05a-catalyst-plano.svg)
@@ -1073,9 +1433,28 @@ pelo_sql.explain(True)
 | `Optimized Logical Plan` | reescrito pelas regras do Catalyst: só as colunas necessárias são lidas |
 | `Physical Plan` | como executar: agregação parcial, troca de dados entre partições (`Exchange`) e agregação final |
 
-A aba **SQL / DataFrame** da Spark UI mostra o mesmo plano físico desenhado como um grafo, com o número de linhas que passou por cada etapa. Abra a última consulta executada nela:
+`explain` só mostra o plano; não executa nada. Execute a consulta:
 
-![Captura da aba SQL / DataFrame da Spark UI com o grafo de uma consulta de faturamento por estado: de cima para baixo, Scan csv com 60.096 linhas lidas, HashAggregate parcial, Exchange, que troca as linhas entre partições, e HashAggregate final, com 20 linhas de saída, uma por estado](images/05g-spark-ui-sql.png)
+```python
+# 5.g.4
+pelo_sql.orderBy(F.desc("faturamento")).show(3)
+
+```
+
+```
++---+-----------+
+| uf|faturamento|
++---+-----------+
+| RJ|  8302350.0|
+| SP|  8172690.0|
+| MG|  8169200.0|
++---+-----------+
+only showing top 3 rows
+```
+
+A aba **SQL / DataFrame** da Spark UI mostra o plano físico dessa execução desenhado como um grafo, com o número de linhas que passou por cada etapa. Abra a consulta mais recente da lista:
+
+![Captura da aba SQL / DataFrame da Spark UI com o grafo de uma consulta de faturamento por estado: de cima para baixo, Scan csv com 60.096 linhas lidas, HashAggregate parcial com 40 linhas de saída, Exchange, que troca as linhas entre partições, AQEShuffleRead, HashAggregate final com 20 linhas, uma por estado, TakeOrderedAndProject, que ordena e pega as 3 primeiras, e AdaptiveSparkPlan](images/05g-spark-ui-sql.png)
 
 ### 5.h. O que você deve conseguir explicar
 
@@ -1106,6 +1485,7 @@ pedidos.rdd.getNumPartitions()
 ```
 
 ```
+2
 ```
 
 **Duas**, e não 25. A função `spark_partition_id` mostra quantas linhas caíram em cada uma:
@@ -1117,6 +1497,12 @@ pedidos.groupBy(F.spark_partition_id().alias("particao")).count().show()
 ```
 
 ```
++--------+-----+
+|particao|count|
++--------+-----+
+|       0|37080|
+|       1|23016|
++--------+-----+
 ```
 
 Ao ler arquivos, o Spark não cria uma partição por arquivo: ele **empacota** arquivos pequenos em partições, mirando em uma partição por núcleo. Duas configurações governam esse cálculo:
@@ -1129,6 +1515,8 @@ print(spark.conf.get("spark.sql.files.openCostInBytes"))
 ```
 
 ```
+134217728b
+4194304b
 ```
 
 Cada partição recebe no máximo 128 MB, e cada arquivo "custa" 4 MB a mais, para desestimular partições com arquivos demais. Mas o Spark também divide o total pelo número de núcleos, para ocupar todos. Com 2 MB de pedidos e 2 núcleos, o resultado são 2 partições. Num cluster com 100 núcleos, os mesmos arquivos virariam mais partições.
@@ -1152,6 +1540,7 @@ x100.count()
 ```
 
 ```
+6009600
 ```
 
 Seis milhões de pedidos. Grave-os como CSV **sem compressão**, para que o Spark possa dividir os arquivos ao lê-los de volta. Leva cerca de um minuto. Enquanto isso, acompanhe na aba **Jobs** da Spark UI: a barra de tasks avança.
@@ -1160,9 +1549,6 @@ Seis milhões de pedidos. Grave-os como CSV **sem compressão**, para que o Spar
 # 6.b.2
 x100.write.mode("overwrite").csv("dados/pedidos_x100", sep=";", header=True)
 
-```
-
-```
 ```
 
 A linha que aparece e some durante a gravação é a **barra de progresso** do Spark: `[Stage 25:> (0 + 2) / 2]` quer dizer stage 25, nenhuma task concluída, 2 em execução, 2 no total. No segundo terminal, veja o resultado:
@@ -1175,6 +1561,11 @@ ls -lh dados/pedidos_x100
 ```
 
 ```
+552M	dados/pedidos_x100
+total 548M
+-rw-r--r-- 1 barbosa barbosa    0 Dec  6 13:38 _SUCCESS
+-rw-r--r-- 1 barbosa barbosa 338M Dec  6 13:38 part-00000-a1bcbe65-a0d1-4551-a9e9-084cc3da666c-c000.csv
+-rw-r--r-- 1 barbosa barbosa 210M Dec  6 13:38 part-00001-a1bcbe65-a0d1-4551-a9e9-084cc3da666c-c000.csv
 ```
 
 Um arquivo por partição de `x100`: cada task gravou o seu pedaço. O `_SUCCESS`, vazio, é a marca de que o job terminou sem erros. Leia de volta:
@@ -1187,32 +1578,54 @@ pedidos_x100.rdd.getNumPartitions()
 ```
 
 ```
+5
 ```
 
 Agora são **mais partições do que arquivos**: sem compressão, o Spark dividiu cada arquivo grande em pedaços de até 128 MB.
 
 ### 6.c. Job, stage, task
 
-Execute uma agregação sobre os seis milhões de pedidos:
+Execute uma agregação sobre os seis milhões de pedidos. Antes, dê um nome aos jobs que ela vai disparar, para achá-los na Spark UI:
 
 ```python
 # 6.c.1
+spark.sparkContext.setJobDescription("6.c: pedidos por UF")
 pedidos_x100.groupBy("uf").count().orderBy(F.desc("count")).show(5)
+spark.sparkContext.setJobDescription(None)
 
 ```
 
 ```
++---+------+
+| uf| count|
++---+------+
+| RJ|608600|
+| SP|607500|
+| MG|599400|
+| ES|589100|
+| GO|312300|
++---+------+
+only showing top 5 rows
 ```
 
-Na Spark UI, abra a aba **Jobs** e clique no job mais recente que tem dois stages, um deles com o número de tasks igual ao de partições de `pedidos_x100`. A página do job mostra o **DAG**, o grafo dos stages:
+`setJobDescription` vale para todos os jobs disparados a partir dali, na sessão. O `None`, no fim, volta à descrição padrão.
 
-![Captura da página de detalhes de um job na Spark UI, com o DAG Visualization: dois stages lado a lado, ligados por uma seta. O primeiro lê o CSV e faz a agregação parcial; o segundo começa com a troca de dados entre partições e faz a agregação final. Abaixo, a tabela de stages completados, com o número de tasks de cada um](images/06c-spark-ui-job-dag.png)
+Na Spark UI, abra a aba **Jobs**. Os dois jobs mais recentes têm a descrição **6.c: pedidos por UF**: uma única ação disparou dois jobs. O motivo é a *Adaptive Query Execution* (AQE), ligada por padrão desde o Spark 3.2: o Spark executa o primeiro stage, observa o tamanho real dos dados e só então planeja o seguinte. Cada pedaço executado aparece como um job. O AQE fica para o laboratório *advanced*; aqui, basta saber que ele existe.
 
-Clique no stage que leu o CSV. A **Event Timeline** mostra cada task como uma barra horizontal, numa linha por núcleo:
+- O **primeiro** job lê o CSV e faz a agregação parcial: um stage, com uma task por partição de `pedidos_x100`.
+- O **segundo** faz a agregação final. Clique nele: a página mostra o **DAG**, o grafo dos stages.
 
-![Captura da página de um stage na Spark UI, com a Event Timeline: as tasks aparecem como barras horizontais distribuídas em duas linhas, uma por núcleo do executor, as de cada linha uma depois da outra, porque só há dois núcleos para mais tasks do que isso. Abaixo, a tabela de métricas resumidas das tasks, com duração, linhas lidas e dados de shuffle gravados](images/06c-spark-ui-stage-tasks.png)
+![Captura da página Details for Job 8 da Spark UI, com o DAG Visualization aberto. No topo, Completed Stages: 1 e Skipped Stages: 1. O grafo tem dois stages ligados por uma seta: à esquerda, o Stage 11 (skipped), em cinza, com Scan csv, WholeStageCodegen (1) e Exchange; à direita, o Stage 12, em azul, com AQEShuffleRead, WholeStageCodegen (2) e TakeOrderedAndProject](images/06c-spark-ui-job-dag.png)
 
-Com 2 núcleos e mais tasks do que isso, o Spark executa 2 tasks por vez, em rodadas: quando uma termina, a próxima começa no núcleo que ficou livre. É o paralelismo limitado pelos núcleos, da seção 1.e, acontecendo na sua frente.
+O primeiro stage aparece em cinza, marcado como **skipped** (pulado): é a leitura do CSV com a agregação parcial, que o primeiro job já executou. O Spark reaproveita o resultado que ficou gravado e só executa o segundo stage, que lê os dados trocados (`AQEShuffleRead`) e faz a agregação final. Esse stage tem **uma** task só: o AQE viu que, depois da agregação parcial, sobravam poucas linhas, e juntou as partições do shuffle (200, por padrão) numa só.
+
+Volte à aba **Jobs**, abra o primeiro dos dois jobs e clique no stage dele, o que leu o CSV. A **Event Timeline** mostra cada task como uma barra horizontal:
+
+![Captura da página Details for Stage 10 da Spark UI. No topo, o stage leu 551,6 MiB e 6.009.600 registros e gravou 100 registros de shuffle. Abaixo, a Event Timeline mostra as 5 tasks como barras verdes horizontais: duas começam juntas, e cada uma das outras três só começa quando uma anterior termina, de modo que nunca há mais de duas barras ao mesmo tempo](images/06c-spark-ui-stage-tasks.png)
+
+Com 2 núcleos e 5 tasks, o Spark executa 2 tasks por vez, em rodadas: quando uma termina, a próxima começa no núcleo que ficou livre. É o paralelismo limitado pelos núcleos, da seção 1.e, acontecendo na sua frente.
+
+Repare também no topo da página: o stage leu 6.009.600 registros, mas gravou só **100** no shuffle (*Shuffle Write*). Cada uma das 5 tasks contou as UFs da sua partição e mandou adiante 20 linhas, uma por UF. A seção 6.d mostra por que isso importa.
 
 A hierarquia completa:
 
@@ -1220,11 +1633,9 @@ A hierarquia completa:
 
 | Termo | O que é | Quantos |
 |---|---|---|
-| **Job** | o trabalho disparado por uma ação | um por ação (às vezes mais, veja abaixo) |
+| **Job** | o trabalho disparado por uma ação | um por ação (com o AQE, às vezes mais) |
 | **Stage** | um trecho do job que roda sem trocar dados entre partições | um a mais a cada shuffle |
 | **Task** | o trabalho de um stage sobre **uma** partição | uma por partição do stage |
-
-> **Atenção!** Uma única ação pode aparecer como **mais de um job** na Spark UI. Com a *Adaptive Query Execution* (AQE), ligada por padrão desde o Spark 3.2, o Spark executa o primeiro stage, observa o tamanho real dos dados e só então planeja o seguinte. Cada pedaço executado aparece como um job. O AQE fica para o laboratório *advanced*; aqui, basta saber que ele existe.
 
 ### 6.d. O shuffle
 
@@ -1246,6 +1657,12 @@ pedidos_x100.groupBy("uf").count().explain()
 ```
 
 ```
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[uf#845], functions=[count(1)])
+   +- Exchange hashpartitioning(uf#845, 200), ENSURE_REQUIREMENTS, [plan_id=1923]
+      +- HashAggregate(keys=[uf#845], functions=[partial_count(1)])
+         +- FileScan csv [uf#845] Batched: false, DataFilters: [], Format: CSV, Location: InMemoryFileIndex(1 paths)[file:/home/barbosa/project/dados/pedidos_x100], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<uf:string>
 ```
 
 `Exchange hashpartitioning(uf, 200)`: as linhas são redistribuídas por UF em **200** partições. Esse número vem de uma configuração:
@@ -1257,6 +1674,7 @@ spark.conf.get("spark.sql.shuffle.partitions")
 ```
 
 ```
+'200'
 ```
 
 São 200 partições para 20 UFs, quase todas vazias. Na prática, o AQE percebe isso e junta as partições pequenas antes de executar o segundo stage (o `AdaptiveSparkPlan` no topo do plano). Na Spark UI, confira quantas tasks o segundo stage teve de fato.
@@ -1269,12 +1687,14 @@ Você também pode mudar o número de partições de um DataFrame:
 
 ```python
 # 6.e.1
-print(pedidos_x100.repartition(8).rdd.getNumPartitions())
-print(pedidos_x100.coalesce(1).rdd.getNumPartitions())
+print(pedidos.repartition(8).rdd.getNumPartitions())
+print(pedidos.coalesce(1).rdd.getNumPartitions())
 
 ```
 
 ```
+8
+1
 ```
 
 | | `repartition(n)` | `coalesce(n)` |
@@ -1283,6 +1703,8 @@ print(pedidos_x100.coalesce(1).rdd.getNumPartitions())
 | Shuffle | sim | não |
 | Aumenta partições | sim | não, só diminui |
 | Uso típico | equilibrar dados antes de um processamento pesado | gravar menos arquivos no fim de um job |
+
+Na aba **Jobs** da Spark UI, confira: o `repartition` disparou um job, porque precisou redistribuir as linhas, e o `coalesce` não disparou nenhum.
 
 ### 6.f. O que você deve conseguir explicar
 
@@ -1317,6 +1739,10 @@ ls -lh saida/vendas
 ```
 
 ```
+total 4.1M
+-rw-r--r-- 1 barbosa barbosa    0 Dec  6 13:38 _SUCCESS
+-rw-r--r-- 1 barbosa barbosa 2.5M Dec  6 13:38 part-00000-bab62c39-e4c1-4ba8-ab2b-f8509b72bd7c-c000.snappy.parquet
+-rw-r--r-- 1 barbosa barbosa 1.6M Dec  6 13:38 part-00001-bab62c39-e4c1-4ba8-ab2b-f8509b72bd7c-c000.snappy.parquet
 ```
 
 Como no CSV da seção 6.b, o Spark gravou uma **pasta**, com um arquivo por partição e o marcador `_SUCCESS`. Para o Spark, a pasta é a tabela: para lê-la, você aponta para a pasta, não para os arquivos.
@@ -1332,6 +1758,7 @@ vendas.write.parquet("saida/vendas")
 ```
 
 ```
+AnalysisException: [PATH_ALREADY_EXISTS] Path file:/home/barbosa/project/saida/vendas already exists. Set mode as "overwrite" to overwrite the existing path. SQLSTATE: 42K04
 ```
 
 Por padrão, o Spark se recusa a gravar sobre dados que já existem. O comportamento é escolhido com `mode`:
@@ -1369,12 +1796,21 @@ A maioria das consultas sobre vendas filtra por período. `partitionBy` organiza
 
 ```sh
 # 7.c.2
-ls saida/vendas_por_mes
-ls saida/vendas_por_mes/ano=2025
+tree -d saida/vendas_por_mes | head -8
+ls saida/vendas_por_mes/ano=2025/mes=11
 
 ```
 
 ```
+saida/vendas_por_mes
+├── ano=2024
+│   ├── mes=1
+│   ├── mes=10
+│   ├── mes=11
+│   ├── mes=12
+│   ├── mes=2
+│   ├── mes=3
+part-00000-68b5ebc2-3def-43bc-8a62-e6c7a6952475.c000.snappy.parquet
 ```
 
 ![À esquerda, um DataFrame de vendas com as colunas ano e mês. À direita, a árvore de pastas que o partitionBy grava: saida/vendas_por_mes, com uma pasta por ano (ano=2024, ano=2025, ano=2026) e, dentro de cada uma, uma pasta por mês (mes=1 a mes=12), cada uma com os seus arquivos Parquet. Uma consulta que filtra ano 2025 e mês 11 aparece lendo só a pasta mes=11 de ano=2025, com as demais esmaecidas e marcadas como puladas](diagramas/07a-parquet-particionado.svg)
@@ -1393,6 +1829,24 @@ vendas_pq.printSchema()
 ```
 
 ```
+root
+ |-- id_pedido: string (nullable = true)
+ |-- produto: string (nullable = true)
+ |-- valor_unitario: double (nullable = true)
+ |-- quantidade: integer (nullable = true)
+ |-- data_criacao: timestamp (nullable = true)
+ |-- uf: string (nullable = true)
+ |-- id_cliente: integer (nullable = true)
+ |-- valor_total: double (nullable = true)
+ |-- avaliacao_fraude: struct (nullable = true)
+ |    |-- fraude: boolean (nullable = true)
+ |    |-- score: double (nullable = true)
+ |-- data_processamento: string (nullable = true)
+ |-- forma_pagamento: string (nullable = true)
+ |-- status: boolean (nullable = true)
+ |-- valor_pagamento: double (nullable = true)
+ |-- ano: integer (nullable = true)
+ |-- mes: integer (nullable = true)
 ```
 
 Os tipos vieram do próprio arquivo — `timestamp`, `double`, a struct `avaliacao_fraude` —, e `ano` e `mes` foram reconstruídos a partir dos **nomes das pastas**. Agora filtre a Black Friday de 2025:
@@ -1405,6 +1859,7 @@ black_friday.count()
 ```
 
 ```
+4320
 ```
 
 ```python
@@ -1414,6 +1869,9 @@ black_friday.explain()
 ```
 
 ```
+== Physical Plan ==
+*(1) ColumnarToRow
++- FileScan parquet [id_pedido#947,produto#948,valor_unitario#949,quantidade#950,data_criacao#951,uf#952,id_cliente#953,valor_total#954,avaliacao_fraude#955,data_processamento#956,forma_pagamento#957,status#958,valor_pagamento#959,ano#960,mes#961] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/home/barbosa/project/saida/vendas_por_mes], PartitionFilters: [isnotnull(ano#960), isnotnull(mes#961), (ano#960 = 2025), (mes#961 = 11)], PushedFilters: [], ReadSchema: struct<id_pedido:string,produto:string,valor_unitario:double,quantidade:int,data_criacao:timestam...
 ```
 
 Procure `PartitionFilters` no `FileScan parquet`: o filtro foi aplicado **às pastas**, antes de abrir qualquer arquivo. Das 25 pastas de mês, o Spark leu uma. Isso se chama *partition pruning*, a poda de partições.
@@ -1435,6 +1893,8 @@ du -sh dados/pedidos_x100 saida/pedidos_x100_parquet
 ```
 
 ```
+552M	dados/pedidos_x100
+32M	saida/pedidos_x100_parquet
 ```
 
 Os mesmos dados ocupam uma fração do espaço, porque o Parquet guarda cada coluna junta e a comprime: uma coluna de UFs, com 20 valores possíveis, se comprime muito melhor que linhas de CSV. Agora compare o tempo de uma soma sobre uma coluna, primeiro no CSV:
@@ -1446,6 +1906,9 @@ Os mesmos dados ocupam uma fração do espaço, porque o Parquet guarda cada col
 ```
 
 ```
+CPU times: user 2.36 ms, sys: 1.05 ms, total: 3.4 ms
+Wall time: 2.81 s
+[Row(sum(valor_unitario)=6093502000.0)]
 ```
 
 E no Parquet:
@@ -1458,6 +1921,9 @@ x100_pq = spark.read.parquet("saida/pedidos_x100_parquet")
 ```
 
 ```
+CPU times: user 1.84 ms, sys: 0 ns, total: 1.84 ms
+Wall time: 185 ms
+[Row(sum(valor_unitario)=6093502000.0)]
 ```
 
 O mesmo resultado, em uma fração do tempo. No CSV, o Spark precisa ler e interpretar cada linha inteira, caractere por caractere, para extrair uma coluna. No Parquet, ele lê só a coluna `valor_unitario`, já no tipo certo.
@@ -1512,6 +1978,7 @@ start-master.sh
 ```
 
 ```
+starting org.apache.spark.deploy.master.Master, logging to /var/log/spark/spark-barbosa-org.apache.spark.deploy.master.Master-1-5d3cb9257677.out
 ```
 
 Os scripts de `$SPARK_HOME/sbin` iniciam os processos em segundo plano e gravam o log de cada um em `/var/log/spark`. Agora, os workers, informando o endereço do master:
@@ -1523,6 +1990,8 @@ start-worker.sh spark://localhost:7077
 ```
 
 ```
+starting org.apache.spark.deploy.worker.Worker, logging to /var/log/spark/spark-barbosa-org.apache.spark.deploy.worker.Worker-1-5d3cb9257677.out
+starting org.apache.spark.deploy.worker.Worker, logging to /var/log/spark/spark-barbosa-org.apache.spark.deploy.worker.Worker-2-5d3cb9257677.out
 ```
 
 Dois workers, porque a configuração do ambiente (`SPARK_WORKER_INSTANCES=2`, em `$SPARK_HOME/conf/spark-env.sh`) pede dois por máquina. Abra a interface do master:
@@ -1542,6 +2011,18 @@ pyspark --master spark://localhost:7077
 ```
 
 ```
+WARNING: Using incubator modules: jdk.incubator.vector
+Welcome to
+      ____              __
+     / __/__  ___ _____/ /__
+    _\ \/ _ \/ _ `/ __/  '_/
+   /__ / .__/\_,_/_/ /_/\_\   version 4.3.0
+      /_/
+
+Using Python version 3.12.3 (main, Nov 25 2026 18:13:16)
+Spark context Web UI available at http://localhost:4040
+Spark context available as 'sc' (master = spark://localhost:7077, app id = app-20261206133932-0000).
+SparkSession available as 'spark'.
 ```
 
 O banner mostra `master = spark://localhost:7077`, e o identificador da aplicação agora começa com `app-`, atribuído pelo master. Na interface do master, `PySparkShell` aparece em **Running Applications**.
@@ -1554,6 +2035,8 @@ print(sc.defaultParallelism)
 ```
 
 ```
+spark://localhost:7077
+2
 ```
 
 Ainda 2 tarefas ao mesmo tempo, mas por outro motivo: agora são 2 executores com 1 núcleo cada, em processos separados do driver.
@@ -1575,11 +2058,21 @@ pedidos_x100.groupBy("uf").count().orderBy(F.desc("count")).show(5)
 ```
 
 ```
++---+------+
+| uf| count|
++---+------+
+| RJ|608600|
+| SP|607500|
+| MG|599400|
+| ES|589100|
+| GO|312300|
++---+------+
+only showing top 5 rows
 ```
 
 O mesmo resultado da seção 6.c, com o mesmo código. Abra a aba **Executors** da Spark UI (`http://<IP-PUBLICO>:8080/proxy/4040/executors/`):
 
-![Captura da aba Executors da Spark UI com três linhas: o driver, sem núcleos para tasks, e os executores 0 e 1, cada um com 1 núcleo, no endereço 127.0.0.1, com o número de tasks concluídas por cada um. O total de tasks está dividido entre os dois executores](images/08d-spark-ui-executors.png)
+![Captura da aba Executors da Spark UI com três linhas: o driver, sem núcleos para tasks, e os executores 0 e 1, cada um com 1 núcleo, no endereço 127.0.0.1, com as tasks concluídas por cada um: 2 no executor 0 e 4 no executor 1. O resumo no topo soma 2 núcleos e 6 tasks](images/08d-spark-ui-executors.png)
 
 O **driver** não executa tasks: ele planeja e distribui. As tasks foram divididas entre os executores `0` e `1`, um em cada worker. Na página do stage, a coluna **Executor ID** da tabela de tasks mostra onde cada task rodou.
 
@@ -1668,9 +2161,19 @@ spark-submit jobs/faturamento.py
 ```
 
 ```
+WARNING: Using incubator modules: jdk.incubator.vector
+Aplicação local-1796575226022 no master local[*]
++-------+-------+-----------+
+|    mes|pedidos|faturamento|
++-------+-------+-----------+
+|2024-01|   1165| 1560327.00|
+|2024-02|   1362| 1800264.00|
+|2024-03|   1743| 2322630.50|
++-------+-------+-----------+
+only showing top 3 rows
 ```
 
-Sem `--master`, o `spark-submit` usou o modo local. O programa leu os dados, gravou o resultado em `saida/faturamento_mensal` e terminou.
+Sem `--master`, o `spark-submit` usou o modo local. A primeira linha é o mesmo aviso do Java que aparece ao abrir o `pyspark` (seção 2.a). O programa leu os dados, gravou o resultado em `saida/faturamento_mensal` e terminou.
 
 ### 9.c. Executando no cluster
 
@@ -1683,6 +2186,16 @@ spark-submit --master spark://localhost:7077 jobs/faturamento.py
 ```
 
 ```
+WARNING: Using incubator modules: jdk.incubator.vector
+Aplicação app-20261206134038-0001 no master spark://localhost:7077
++-------+-------+-----------+
+|    mes|pedidos|faturamento|
++-------+-------+-----------+
+|2024-01|   1165| 1560327.00|
+|2024-02|   1362| 1800264.00|
+|2024-03|   1743| 2322630.50|
++-------+-------+-----------+
+only showing top 3 rows
 ```
 
 Na interface do master (`/proxy/8081/`), `faturamento-infobarshop` aparece em **Completed Applications**. O master não é a única opção que o `spark-submit` aceita. Algumas das mais usadas:
@@ -1701,7 +2214,7 @@ Quando uma aplicação termina, a Spark UI dela desaparece junto. Para investiga
 
 `http://<IP-PUBLICO>:8080/proxy/18080/`
 
-![Captura da página inicial do Spark History Server com a lista de aplicações concluídas: as duas execuções de faturamento-infobarshop, uma local e outra no cluster, e as sessões PySparkShell dos shells abertos no laboratório, cada uma com o identificador, o nome, os horários de início e fim, a duração e o usuário barbosa](images/09d-history-server.png)
+![Captura da página inicial do Spark History Server com a lista de aplicações concluídas: as duas execuções de faturamento-infobarshop, uma local (id local-...) e outra no cluster (id app-...), e as sessões PySparkShell dos shells abertos no laboratório, cada uma com o identificador, o nome, os horários de início e fim, a duração e o usuário barbosa. A captura foi feita ao fim do laboratório, por isso também aparece fraude-infobarshop, do desafio](images/09d-history-server.png)
 
 Todas as aplicações deste laboratório estão lá, inclusive os shells. Clique em uma delas: é a mesma Spark UI que você usou, com Jobs, Stages e SQL, só que de uma aplicação que já terminou. No terminal, os arquivos de eventos:
 
@@ -1712,6 +2225,7 @@ ls /var/lib/spark/eventos
 ```
 
 ```
+eventlog_v2_app-20261206133932-0000  eventlog_v2_app-20261206134038-0001  eventlog_v2_local-1796575043196  eventlog_v2_local-1796575226022
 ```
 
 ### 9.e. Desligando o cluster
@@ -1724,6 +2238,9 @@ stop-master.sh
 ```
 
 ```
+stopping org.apache.spark.deploy.worker.Worker
+stopping org.apache.spark.deploy.worker.Worker
+stopping org.apache.spark.deploy.master.Master
 ```
 
 ### 9.f. Próximo passo
@@ -1829,6 +2346,13 @@ spark.read.parquet("saida/desafio/fraude_por_forma").orderBy("forma_pagamento").
 ```
 
 ```
++---------------+----------+---------+-------+----------+-------------+
+|forma_pagamento|pagamentos|recusados|fraudes|pct_fraude|valor_fraudes|
++---------------+----------+---------+-------+----------+-------------+
+|         BOLETO|      2956|      389|    245|      8.29|    314374.00|
+| CARTAO_CREDITO|     38799|     5445|   3689|      9.51|   4941060.00|
+|            PIX|     18341|     2511|   1664|      9.07|   2129168.50|
++---------------+----------+---------+-------+----------+-------------+
 ```
 
 ```python
@@ -1838,6 +2362,16 @@ spark.read.parquet("saida/desafio/fraude_por_uf").orderBy("pct_fraude", ascendin
 ```
 
 ```
++---+----------+---------+-------+----------+-------------+
+| uf|pagamentos|recusados|fraudes|pct_fraude|valor_fraudes|
++---+----------+---------+-------+----------+-------------+
+| RN|      2007|      311|    208|     10.36|    278486.50|
+| PB|      2050|      307|    211|     10.29|    277299.00|
+| AL|      1972|      280|    196|      9.94|    259813.50|
+| GO|      3123|      439|    309|      9.89|    441124.00|
+| MT|      2992|      425|    287|      9.59|    332454.50|
++---+----------+---------+-------+----------+-------------+
+only showing top 5 rows
 ```
 
 Os números devem bater exatamente. Se não baterem, confira se o join não perdeu linhas (`pagamentos` deve somar 60.096) e se as fraudes foram contadas pela struct, e não pelo `status`.
