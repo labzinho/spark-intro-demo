@@ -36,8 +36,10 @@ grep -o '<svg[^>]*width="[0-9.]*' *.svg | grep -o 'width="[0-9.]*'  # larguras
 | `01d-modelo-infobarshop` | 1.f | pedidos, pagamentos e clientes, e as chaves que os ligam |
 | `04a-lazy-evaluation` | 4.c | transformações montam o plano; a ação o executa |
 | `05a-catalyst-plano` | 5.g | SQL e DataFrame → planos lógicos → plano físico → execução |
-| `06a-job-stage-task` | 6.c | uma ação, um job, dois stages separados pelo shuffle, uma task por partição |
-| `06b-shuffle` | 6.d | agregação parcial, troca por chave e agregação final de um `groupBy` |
+| `06a-particoes-empacotamento` | 6.a | as duas partições dos pedidos em escala: o custo de abertura de 4 MB por arquivo pesa mais que os dados |
+| `06b-particoes-cenarios` | 6.a | a fórmula do tamanho da partição em cinco cenários: quando decidem os núcleos, o piso, o teto ou o gzip |
+| `06c-job-stage-task` | 6.c | uma ação, um job, dois stages separados pelo shuffle, uma task por partição |
+| `06d-shuffle` | 6.d | agregação parcial, troca por chave e agregação final de um `groupBy` |
 | `07a-parquet-particionado` | 7.c | as pastas `ano=`/`mes=` e a consulta que lê uma em 25 |
 | `08a-cluster-standalone` | 8.a | o container do laboratório: driver, master, dois workers e o proxy do code-server |
 
@@ -48,7 +50,7 @@ As cenas são geradas por código, em [`gerador/`](gerador/): uma cena por arqui
 ```bash
 cd diagramas/gerador && npm install
 node export-all.mjs "$PWD/.."                          # todos
-node export-all.mjs "$PWD/.." 06b-shuffle              # só um
+node export-all.mjs "$PWD/.." 06d-shuffle              # só um
 ```
 
 Sem Node na máquina, o mesmo pela imagem oficial do Playwright:
