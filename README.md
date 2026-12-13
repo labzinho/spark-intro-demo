@@ -1683,7 +1683,23 @@ spark.conf.get("spark.sql.shuffle.partitions")
 '200'
 ```
 
-São 200 partições para 20 UFs, quase todas vazias. Na prática, o AQE percebe isso e junta as partições pequenas antes de executar o segundo stage (o `AdaptiveSparkPlan` no topo do plano). Na Spark UI, confira quantas tasks o segundo stage teve de fato.
+São 200 partições para 20 UFs, quase todas vazias. Na prática, o AQE percebe isso e junta as partições pequenas antes de executar o segundo stage (o `AdaptiveSparkPlan` no topo do plano). Confira na Spark UI, com a consulta que você executou na seção 6.c.
+
+Na aba **SQL / DataFrame**, abra a consulta **6.c: pedidos por UF** e clique no nó **Exchange** do grafo. Um painel com as métricas do nó abre à direita; digite `partitions` no filtro do painel:
+
+![Captura do plano da consulta 6.c na aba SQL / DataFrame da Spark UI. À esquerda, o grafo: Scan csv com 6.009.600 linhas, HashAggregate com 100 linhas, Exchange, destacado em laranja por ter sido clicado, e AQEShuffleRead logo abaixo. À direita, o painel do Exchange, com o filtro partitions, mostra a métrica number of partitions com o valor 200, circulado em vermelho](images/06d-spark-ui-exchange.png)
+
+O shuffle foi planejado com **200** partições, o valor de `spark.sql.shuffle.partitions`. Agora clique no nó logo abaixo, o **AQEShuffleRead**: é por ele que o segundo stage lê os dados do shuffle.
+
+![Captura do mesmo grafo com o nó AQEShuffleRead clicado, destacado em laranja, e a dica AQEShuffleRead coalesced sobre ele. O painel à direita mostra quatro métricas: number of partitions 1 e number of empty partitions 181, circuladas em vermelho, partition data size 7.0 KiB e number of coalesced partitions 1](images/06d-spark-ui-aqe.png)
+
+Das 200 partições, **181** chegaram vazias, e o AQE juntou as que tinham dados numa partição **só** (*coalesced*). Se a conta 200 − 181 = 19 parecer estranha para 20 UFs: duas UFs caíram, pelo hash, na mesma partição.
+
+Por fim, na aba **Stages**, confira o efeito nas tasks:
+
+![Captura da aba Stages da Spark UI. Em Completed Stages, dois stages com a descrição 6.c: pedidos por UF: o mais recente, que fez a agregação final, com 1/1 task, circulado em vermelho, e leu 6,8 KiB do shuffle; e o anterior, que leu os 551,6 MiB do CSV com 5/5 tasks e gravou 6,8 KiB no shuffle. Em Skipped Stages, um stage com 0/5 tasks, pulado](images/06d-spark-ui-stages.png)
+
+O stage que leu o CSV teve 5 tasks, uma por partição de `pedidos_x100`. O da agregação final teve **uma**, e não 200. O stage em **Skipped Stages** é a mesma leitura, vista pelo segundo job e reaproveitada, como na seção 6.c.
 
 O shuffle é a operação mais cara de quase todo job: os dados são gravados em disco, transferidos pela rede e lidos de volta. `groupBy`, `join`, `orderBy` e `distinct` provocam shuffle; `select`, `filter` e `withColumn`, não.
 
@@ -1719,7 +1735,8 @@ Na aba **Jobs** da Spark UI, confira: o `repartition` disparou um job, porque pr
 3. Por que um arquivo gzip vira uma partição só.
 4. A diferença entre job, stage e task, e onde ver cada um na Spark UI.
 5. O que é um shuffle, quais operações o provocam e por que ele separa stages.
-6. Quando usar `repartition` e quando usar `coalesce`.
+6. Por que o shuffle planejado com 200 partições rodou com uma task só, e onde ver isso na Spark UI.
+7. Quando usar `repartition` e quando usar `coalesce`.
 
 ---
 
