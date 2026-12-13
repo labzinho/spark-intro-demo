@@ -1519,7 +1519,13 @@ print(spark.conf.get("spark.sql.files.openCostInBytes"))
 4194304b
 ```
 
-Cada partição recebe no máximo 128 MB, e cada arquivo "custa" 4 MB a mais, para desestimular partições com arquivos demais. Mas o Spark também divide o total pelo número de núcleos, para ocupar todos. Com 2 MB de pedidos e 2 núcleos, o resultado são 2 partições. Num cluster com 100 núcleos, os mesmos arquivos virariam mais partições.
+Cada partição recebe no máximo 128 MB (`maxPartitionBytes`, o teto), e cada arquivo "custa" 4 MB a mais (`openCostInBytes`), para desestimular partições com arquivos demais. O Spark também divide o total pelo número de núcleos, para ocupar todos. Com os 25 arquivos de pedidos, que somam 2 MB, a conta é 2 MB + 25 × 4 MB = 102 MB, e 102 MB ÷ 2 núcleos = 51 MB por partição. Os arquivos são empacotados, dos maiores para os menores, até encher cerca de 51 MB:
+
+![Diagrama das duas partições dos pedidos em escala, de 0 a 128 MB. A partição 0 tem 13 arquivos e 37.080 linhas; a partição 1 tem 12 arquivos e 23.016 linhas. Cada arquivo aparece como um traço escuro fino, os dados, de cerca de 80 KB, seguido de um bloco claro de 4 MB, o custo de abertura. Uma linha tracejada marca a meta de 51 MB, 102 MB divididos por 2 núcleos, e outra marca o teto de 128 MB do maxPartitionBytes. A nota lembra que o custo de abertura, 100 MB, pesa mais que os 2 MB de dados, e por isso o Spark agrupa arquivos pequenos](diagramas/06a-particoes-empacotamento.svg)
+
+A mesma regra dá resultados diferentes conforme os arquivos e os núcleos. Às vezes quem decide é a divisão por núcleos, às vezes o piso de 4 MB, às vezes o teto de 128 MB:
+
+![Tabela com a fórmula: tamanho da partição igual ao mínimo entre maxPartitionBytes e o máximo entre openCostInBytes e o total dividido pelos núcleos. Cinco cenários medidos no Spark do laboratório: os 25 csv.gz com 2 núcleos dão partições de 51 MB e 2 partições, e quem decide é a divisão por núcleos; os mesmos arquivos com 100 núcleos batem no piso de 4 MB e viram 25 partições, uma por arquivo, e quem decide é o openCostInBytes; um CSV de 1 GB com 2 núcleos bate no teto de 128 MB e vira 8 partições, e quem decide é o maxPartitionBytes; o mesmo CSV com 100 núcleos dá partições de cerca de 10 MB e vira 100 partições; o mesmo 1 GB compactado em gzip vira 1 partição, porque gzip não se divide](diagramas/06b-particoes-cenarios.svg)
 
 > **Atenção!** Um arquivo **gzip** não pode ser dividido: ele é descompactado do começo ao fim, por uma tarefa só. Um CSV de 10 GB compactado com gzip vira uma partição de 10 GB. Por isso os data lakes preferem formatos divisíveis, como o Parquet (seção 7).
 
@@ -1629,7 +1635,7 @@ Repare também no topo da página: o stage leu 6.009.600 registros, mas gravou s
 
 A hierarquia completa:
 
-![Diagrama da hierarquia de execução. Uma ação, como show, dispara um job. O job é dividido em stages nas fronteiras de shuffle: o stage 1 lê as partições do CSV e faz a agregação parcial, uma task por partição; o stage 2 lê os dados trocados no shuffle e faz a agregação final. Cada task processa uma partição num núcleo de um executor](diagramas/06a-job-stage-task.svg)
+![Diagrama da hierarquia de execução. Uma ação, como show, dispara um job. O job é dividido em stages nas fronteiras de shuffle: o stage 1 lê as partições do CSV e faz a agregação parcial, uma task por partição; o stage 2 lê os dados trocados no shuffle e faz a agregação final. Cada task processa uma partição num núcleo de um executor](diagramas/06c-job-stage-task.svg)
 
 | Termo | O que é | Quantos |
 |---|---|---|
@@ -1646,7 +1652,7 @@ Por que o job foi dividido em dois stages? Para contar os pedidos por UF, todas 
 
 Essa redistribuição dos dados por chave é o **shuffle**. Ele exige que o primeiro stage termine inteiro antes do segundo começar, e por isso marca a fronteira entre stages.
 
-![Diagrama do shuffle. Em cima, três partições de entrada, cada uma com pedidos de várias UFs misturadas, que passam por uma agregação parcial. No meio, a troca: as contagens de cada UF são enviadas para a partição responsável por ela, com setas cruzando de todas as partições de entrada para todas as de saída. Embaixo, as partições de saída, cada uma com UFs distintas, que passam pela agregação final](diagramas/06b-shuffle.svg)
+![Diagrama do shuffle. Em cima, três partições de entrada, cada uma com pedidos de várias UFs misturadas, que passam por uma agregação parcial. No meio, a troca: as contagens de cada UF são enviadas para a partição responsável por ela, com setas cruzando de todas as partições de entrada para todas as de saída. Embaixo, as partições de saída, cada uma com UFs distintas, que passam pela agregação final](diagramas/06d-shuffle.svg)
 
 O plano mostra o shuffle como um `Exchange`:
 
@@ -1709,10 +1715,11 @@ Na aba **Jobs** da Spark UI, confira: o `repartition` disparou um job, porque pr
 ### 6.f. O que você deve conseguir explicar
 
 1. Por que 25 arquivos de pedidos viraram 2 partições, e 6 milhões de pedidos em poucos arquivos viraram mais.
-2. Por que um arquivo gzip vira uma partição só.
-3. A diferença entre job, stage e task, e onde ver cada um na Spark UI.
-4. O que é um shuffle, quais operações o provocam e por que ele separa stages.
-5. Quando usar `repartition` e quando usar `coalesce`.
+2. O papel de `maxPartitionBytes` (o teto) e de `openCostInBytes` (o custo por arquivo e o piso) no número de partições.
+3. Por que um arquivo gzip vira uma partição só.
+4. A diferença entre job, stage e task, e onde ver cada um na Spark UI.
+5. O que é um shuffle, quais operações o provocam e por que ele separa stages.
+6. Quando usar `repartition` e quando usar `coalesce`.
 
 ---
 

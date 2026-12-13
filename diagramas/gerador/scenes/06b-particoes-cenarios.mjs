@@ -1,7 +1,7 @@
-// Hipótese 3: a mesma fórmula em cinco cenários; mostra quando cada parâmetro manda
+// 6.a: a mesma fórmula em cinco cenários; mostra quando cada parâmetro decide
 import { SPARK, EXE, CM, STO, NOTE, WHITE, GRAY, box, text } from "../lib.mjs";
 
-const els = [text(20, 10, "Mesma regra, cenários diferentes", 34)];
+const els = [text(20, 10, "O cálculo do Spark ao ler arquivos: uma regra, cinco cenários", 34)];
 
 els.push(box("f", 20, 70, 1140, 70,
   "tamanho da partição = min( maxPartitionBytes , max( openCostInBytes , total ÷ núcleos ) )", WHITE, { fontSize: 24 }));
@@ -24,7 +24,7 @@ rows.forEach(([a, b, c, d, e, cor], i) => {
   linha(250 + i * 80, [a, b, c, d, e], [WHITE, WHITE, WHITE, cor, cor], 80);
 });
 els.push(box(null, 20, 670, 1140, 75,
-  "Partições contadas no Spark do laboratório: spark.read.csv(...).rdd.getNumPartitions()\n" +
-  "com local[2] e local[100]. Um arquivo .gz nunca é dividido: vira uma partição inteira.",
+  "Partições medidas no Spark do laboratório, com 2 e com 100 núcleos.\n" +
+  "Um arquivo .gz nunca é dividido: vira uma partição inteira.",
   NOTE, { strokeWidth: 1 }));
 export default els;

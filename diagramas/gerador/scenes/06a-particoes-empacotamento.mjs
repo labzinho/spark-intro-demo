@@ -1,4 +1,4 @@
-// Hipótese 2: as partições como barras em escala, com o custo de abertura visível
+// 6.a: as partições dos pedidos em escala, com o custo de abertura visível
 import { SPARK, EXE, CM, STO, NOTE, WHITE, GRAY, box, arr, text } from "../lib.mjs";
 
 const X0 = 180, K = 880 / 128;           // 0..128 MB em 880 px
