@@ -1841,7 +1841,9 @@ part-00000-68b5ebc2-3def-43bc-8a62-e6c7a6952475.c000.snappy.parquet
 
 > Não confunda: as **partições do DataFrame** (seção 6) são pedaços de dados na memória, processados por tasks; as **partições do `partitionBy`** são pastas no disco, criadas a partir dos valores de colunas. O nome é o mesmo, e as duas servem para dividir o trabalho, mas em lugares diferentes.
 
-### 7.d. Lendo de volta, só o que interessa
+### 7.d. Lendo de volta, só o que interessa (*partition pruning*)
+
+Gravar particionado compensa na leitura. Quando uma consulta filtra pelas colunas do `partitionBy`, o Spark compara o filtro com os **nomes das pastas** e descarta as que não interessam antes de abrir qualquer arquivo. Essa poda se chama ***partition pruning***: são as pastas cinzas do diagrama da seção 7.c. Nesta subseção, você vai vê-la acontecer e compará-la com uma consulta que pede os mesmos dados sem usar as colunas de partição.
 
 Leia a pasta particionada. Repare que não é preciso informar nenhuma opção, nem o schema:
 
@@ -1873,12 +1875,14 @@ root
  |-- mes: integer (nullable = true)
 ```
 
-Os tipos vieram do próprio arquivo — `timestamp`, `double`, a struct `avaliacao_fraude` —, e `ano` e `mes` foram reconstruídos a partir dos **nomes das pastas**. Agora filtre a Black Friday de 2025:
+Os tipos vieram do próprio arquivo — `timestamp`, `double`, a struct `avaliacao_fraude` —, e `ano` e `mes` foram reconstruídos a partir dos **nomes das pastas**. Agora filtre a Black Friday de 2025 pelas colunas de partição, `ano` e `mes`:
 
 ```python
 # 7.d.2
 black_friday = vendas_pq.filter((F.col("ano") == 2025) & (F.col("mes") == 11))
-black_friday.count()
+spark.sparkContext.setJobDescription("7.d: filtro por ano e mes")
+print(black_friday.count())
+spark.sparkContext.setJobDescription(None)
 
 ```
 
@@ -1886,9 +1890,27 @@ black_friday.count()
 4320
 ```
 
+Peça o mesmo mês filtrando pela coluna `data_criacao`, que não é de partição:
+
 ```python
 # 7.d.3
+novembro = vendas_pq.filter((F.col("data_criacao") >= "2025-11-01") & (F.col("data_criacao") < "2025-12-01"))
+spark.sparkContext.setJobDescription("7.d: filtro por data_criacao")
+print(novembro.count())
+spark.sparkContext.setJobDescription(None)
+
+```
+
+```
+4320
+```
+
+São os mesmos 4.320 pedidos. A diferença está no caminho que cada consulta fez para chegar a eles. Compare os planos:
+
+```python
+# 7.d.4
 black_friday.explain()
+novembro.explain()
 
 ```
 
@@ -1896,9 +1918,39 @@ black_friday.explain()
 == Physical Plan ==
 *(1) ColumnarToRow
 +- FileScan parquet [id_pedido#947,produto#948,valor_unitario#949,quantidade#950,data_criacao#951,uf#952,id_cliente#953,valor_total#954,avaliacao_fraude#955,data_processamento#956,forma_pagamento#957,status#958,valor_pagamento#959,ano#960,mes#961] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/home/barbosa/project/saida/vendas_por_mes], PartitionFilters: [isnotnull(ano#960), isnotnull(mes#961), (ano#960 = 2025), (mes#961 = 11)], PushedFilters: [], ReadSchema: struct<id_pedido:string,produto:string,valor_unitario:double,quantidade:int,data_criacao:timestam...
+
+== Physical Plan ==
+*(1) Filter ((isnotnull(data_criacao#951) AND (data_criacao#951 >= 2025-11-01 00:00:00)) AND (data_criacao#951 < 2025-12-01 00:00:00))
++- *(1) ColumnarToRow
+   +- FileScan parquet [id_pedido#947,produto#948,valor_unitario#949,quantidade#950,data_criacao#951,uf#952,id_cliente#953,valor_total#954,avaliacao_fraude#955,data_processamento#956,forma_pagamento#957,status#958,valor_pagamento#959,ano#960,mes#961] Batched: true, DataFilters: [isnotnull(data_criacao#951), (data_criacao#951 >= 2025-11-01 00:00:00), (data_criacao#951 < 2025..., Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/home/barbosa/project/saida/vendas_por_mes], PartitionFilters: [], PushedFilters: [IsNotNull(data_criacao), GreaterThanOrEqual(data_criacao,2025-11-01 00:00:00.0), LessThan(data_c..., ReadSchema: struct<id_pedido:string,produto:string,valor_unitario:double,quantidade:int,data_criacao:timestam...
 ```
 
-Procure `PartitionFilters` no `FileScan parquet`: o filtro foi aplicado **às pastas**, antes de abrir qualquer arquivo. Das 25 pastas de mês, o Spark leu uma. Isso se chama *partition pruning*, a poda de partições.
+Procure, no `FileScan parquet` de cada plano, onde o filtro foi parar:
+
+- Na primeira consulta, o filtro está em **`PartitionFilters`**: foi aplicado à lista de pastas, antes da leitura.
+- Na segunda, `PartitionFilters` está **vazio**. O filtro está em `DataFilters` e `PushedFilters`, ou seja, foi aplicado às linhas, dentro de cada arquivo. O Spark não sabe que `ano` e `mes` vieram de `data_criacao`: para ele, são colunas sem relação.
+
+O plano mostra o que o Spark pretende fazer. O que ele de fato leu aparece na Spark UI. Na aba **SQL / DataFrame**, abra a consulta **7.d: filtro por ano e mes** e clique no nó **Scan parquet** do grafo. No painel de métricas à direita, digite `files` no filtro:
+
+![Captura do plano da consulta 7.d: filtro por ano e mes na aba SQL / DataFrame da Spark UI. À esquerda, o nó Scan parquet, destacado em laranja por ter sido clicado, com 4,320 linhas saindo dele. À direita, o painel do nó, com o filtro files, mostra number of files read com o valor 1 e size of files read com o valor 300.5 KiB, circulados em vermelho](images/07d-spark-ui-scan-particao.png)
+
+Agora faça o mesmo com a consulta **7.d: filtro por data_criacao**:
+
+![Captura do plano da consulta 7.d: filtro por data_criacao, no mesmo formato. O nó Scan parquet, destacado em laranja, tem 60,096 linhas saindo dele, todos os pedidos. O painel à direita, com o filtro files, mostra number of files read com o valor 25 e size of files read com o valor 4.1 MiB, circulados em vermelho](images/07d-spark-ui-scan-coluna.png)
+
+A primeira consulta abriu **1** arquivo e já saiu do `Scan parquet` com as 4.320 linhas de novembro. A segunda abriu os **25** arquivos, leu as 60.096 linhas e só depois descartou as que não eram de novembro, no `Filter` logo abaixo.
+
+| | Filtro em `ano` e `mes` (colunas de partição) | Filtro em `data_criacao` (coluna comum) |
+|---|---|---|
+| Onde aparece no `FileScan` | `PartitionFilters` | `DataFilters` e `PushedFilters` |
+| Quando o filtro é aplicado | na lista de pastas, antes de abrir arquivos | nas linhas, dentro de cada arquivo |
+| Arquivos lidos | 1 | 25 |
+| Volume lido | 300.5 KiB | 4.1 MiB |
+| Pedidos no resultado | 4.320 | 4.320 |
+
+Com 4.320 pedidos, a diferença passa despercebida. Num data lake com anos de histórico, ela separa uma consulta de segundos de uma que lê o lake inteiro.
+
+> **Atenção!** O *partition pruning* só acontece quando o filtro usa as colunas do `partitionBy`. Por isso, escolha essas colunas pelos filtros mais comuns das consultas, e prefira colunas com poucos valores distintos. Particionar por `id_cliente`, por exemplo, criaria uma pasta por cliente, com milhares de arquivos pequenos, e a leitura ficaria mais lenta, não mais rápida.
 
 ### 7.e. CSV × Parquet
 
@@ -1965,7 +2017,7 @@ O mesmo resultado, em uma fração do tempo. No CSV, o Spark precisa ler e inter
 1. Por que o Spark grava uma pasta, e não um arquivo.
 2. O que acontece ao gravar de novo no mesmo destino, e os quatro modos de gravação.
 3. A diferença entre as partições de um DataFrame e as partições de `partitionBy`.
-4. O que é *partition pruning*, e onde vê-lo no plano.
+4. O que é *partition pruning*, onde vê-lo no plano e na Spark UI, e por que um filtro em `data_criacao` não o aproveita, mesmo pedindo o mesmo mês.
 5. Por que o Parquet ocupa menos espaço e responde mais rápido que o CSV.
 
 ---
