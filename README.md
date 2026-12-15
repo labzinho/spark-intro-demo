@@ -1837,7 +1837,7 @@ saida/vendas_por_mes
 part-00000-68b5ebc2-3def-43bc-8a62-e6c7a6952475.c000.snappy.parquet
 ```
 
-![À esquerda, um DataFrame de vendas com as colunas ano e mês. À direita, a árvore de pastas que o partitionBy grava: saida/vendas_por_mes, com uma pasta por ano (ano=2024, ano=2025, ano=2026) e, dentro de cada uma, uma pasta por mês (mes=1 a mes=12), cada uma com os seus arquivos Parquet. Uma consulta que filtra ano 2025 e mês 11 aparece lendo só a pasta mes=11 de ano=2025, com as demais esmaecidas e marcadas como puladas](diagramas/07a-parquet-particionado.svg)
+![No topo, a consulta spark.read.parquet("saida/vendas_por_mes").filter((ano == 2025) & (mes == 11)). Uma seta desce dela até a árvore de pastas que o partitionBy gravou em saida/vendas_por_mes: uma pasta por ano (ano=2024, ano=2025, ano=2026) e, dentro de cada uma, as pastas de mês. A seta chega só em mes=11 de ano=2025, destacada em verde com o seu arquivo Parquet; as demais pastas aparecem em cinza, marcadas como puladas. Uma nota explica que 1 pasta foi lida e 24 foram puladas, porque o filtro é aplicado aos nomes das pastas antes de abrir arquivos (partition pruning). No rodapé, o lembrete de que partições do DataFrame são pedaços na memória e partições do partitionBy são pastas no disco](diagramas/07a-parquet-particionado.svg)
 
 > Não confunda: as **partições do DataFrame** (seção 6) são pedaços de dados na memória, processados por tasks; as **partições do `partitionBy`** são pastas no disco, criadas a partir dos valores de colunas. O nome é o mesmo, e as duas servem para dividir o trabalho, mas em lugares diferentes.
 
