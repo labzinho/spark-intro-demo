@@ -71,6 +71,8 @@ Fora da aula, o mesmo ambiente roda em qualquer máquina com **Docker** e cerca 
 - [B. Troubleshooting](#b-troubleshooting)
 - [C. Execução local](#c-execução-local)
 
+[Parabéns!](#parabéns)
+
 ---
 
 ## O ambiente
@@ -2599,3 +2601,11 @@ Abra `http://localhost:8080`. A Spark UI fica em `http://localhost:8080/proxy/40
 > **Atenção!** O `compose.yaml` limita o container a **2 CPUs** e 8 GB, como a EC2 do laboratório, para que o número de partições e os planos batam com o roteiro. Se quiser ver o Spark usar mais núcleos, remova a linha `cpus: 2` e compare o resultado do bloco 6.a.1.
 
 Os arquivos ficam dentro do container: `docker compose stop` preserva o trabalho; `docker compose down` apaga.
+
+---
+
+## Parabéns!
+
+Você saiu do zero e chegou a um programa Spark rodando num cluster. No caminho, entendeu como o Spark divide o trabalho entre driver, executores e partições; leu os pedidos, clientes e pagamentos da infobarshop em CSV e JSON; respondeu às perguntas da diretoria com a API de DataFrame e com Spark SQL, e confirmou com `explain()` que as duas chegam ao mesmo plano. Depois abriu o motor: acompanhou jobs, stages, tasks e shuffles na Spark UI, gravou Parquet particionado e mediu a diferença para o CSV, subiu um cluster com dois workers e levou o código do shell para um script executado com `spark-submit` e reencontrado no History Server.
+
+Daqui, há dois caminhos. No [spark-advanced-performance-demo](https://github.com/labzinho/spark-advanced-performance-demo), a infobarshop cresce para 10 milhões de pedidos e a pergunta passa a ser **quanto custa** cada consulta, e como gastar menos. No [pyspark-poo](https://github.com/labzinho/pyspark-poo), o script monolítico da seção 9 ganha a estrutura de um pipeline de produção.
