@@ -71,6 +71,8 @@ Fora da aula, o mesmo ambiente roda em qualquer máquina com **Docker** e cerca 
 - [B. Troubleshooting](#b-troubleshooting)
 - [C. Execução local](#c-execução-local)
 
+[Parabéns!](#parabéns)
+
 ---
 
 ## O ambiente
